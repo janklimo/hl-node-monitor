@@ -10,12 +10,18 @@ require 'fileutils'
 Dotenv.load
 
 class Runner
+  CHAINS = {
+    'Mainnet' => 'https://api.hyperliquid.xyz/info',
+    'Testnet' => 'https://api.hyperliquid-testnet.xyz/info'
+  }.freeze
+
   def initialize
     setup_logging
+    @chain = fetch_chain
   end
 
   def run
-    @logger.info "Starting validator check at #{Time.now}"
+    @logger.info "Starting validator check on #{@chain} at #{Time.now}"
 
     status = check_validator_status
     if status[:jailed]
@@ -26,6 +32,20 @@ class Runner
   end
 
   private
+
+  # Required rather than defaulted: signing an action against the wrong chain
+  # is not something to fall into silently.
+  def fetch_chain
+    chain = ENV['CHAIN']
+
+    unless CHAINS.key?(chain)
+      message = "CHAIN must be one of: #{CHAINS.keys.join(', ')} (got #{chain.inspect})"
+      @logger.error message
+      raise message
+    end
+
+    chain
+  end
 
   def setup_logging
     FileUtils.mkdir_p('logs')
@@ -64,7 +84,7 @@ class Runner
   end
 
   def validators_data
-    url = 'https://api.hyperliquid.xyz/info'
+    url = CHAINS.fetch(@chain)
     headers = { 'Content-Type' => 'application/json' }
     body = { type: 'validatorSummaries' }.to_json
     @logger.debug "Fetching validators data from #{url}"
@@ -80,7 +100,7 @@ class Runner
 
   def execute_unjail_command
     key = ENV['KEY']
-    command = "~/hl-node --chain Mainnet --key #{key} send-signed-action '{\"type\": \"CSignerAction\", \"unjailSelf\": null}'"
+    command = "~/hl-node --chain #{@chain} --key #{key} send-signed-action '{\"type\": \"CSignerAction\", \"unjailSelf\": null}'"
     begin
       @logger.info 'Executing unjail command...'
       stdout, stderr, status = Open3.capture3(command)

@@ -8,14 +8,20 @@ A minimal Ruby script to run the unjail command if your validator is jailed.
 1. Set up environment variables (secrets).
 1. Set up `systemd` service to run the script at a predefined interval
 
-### Secrets
+### Configuration
 
 In the working directory, create a new file `.env`:
 
 ```
+CHAIN=<Mainnet or Testnet>
 VALIDATOR=<validator address>
 KEY=<signer wallet private key>
 ```
+
+`CHAIN` selects both the API endpoint (`api.hyperliquid.xyz` vs
+`api.hyperliquid-testnet.xyz`) and the `--chain` flag passed to `hl-node`. It has
+no default — the script exits if it's missing or not one of the two values, so
+you can't accidentally sign an action against the wrong chain.
 
 ### `systemd` service
 
