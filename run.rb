@@ -10,6 +10,13 @@ require 'fileutils'
 Dotenv.load
 
 class Runner
+  # The signer key is read from the node's own config (same file hl-visor uses),
+  # so there's no second copy of it in .env.
+  NODE_CONFIG_PATH = ENV.fetch(
+    'NODE_CONFIG_PATH',
+    File.expand_path('~/hl/hyperliquid_data/node_config.json')
+  )
+
   CHAINS = {
     'Mainnet' => 'https://api.hyperliquid.xyz/info',
     'Testnet' => 'https://api.hyperliquid-testnet.xyz/info'
@@ -83,6 +90,13 @@ class Runner
     end
   end
 
+  def signer_key
+    key = JSON.parse(File.read(NODE_CONFIG_PATH))['key']
+    raise "no top-level \"key\" in #{NODE_CONFIG_PATH}" if key.nil? || key.empty?
+
+    key
+  end
+
   def validators_data
     url = CHAINS.fetch(@chain)
     headers = { 'Content-Type' => 'application/json' }
@@ -103,13 +117,13 @@ class Runner
     # its argv, and no quoting/injection issues. hl-node only accepts the key as an
     # argument, so hl-node's own argv still contains it; on the validator /proc is
     # mounted with hidepid=invisible so only this user and root can see it.
-    command = [
-      File.expand_path('~/hl-node'),
-      '--chain', @chain,
-      '--key', ENV.fetch('KEY'),
-      'send-signed-action', '{"type": "CSignerAction", "unjailSelf": null}'
-    ]
     begin
+      command = [
+        File.expand_path('~/hl-node'),
+        '--chain', @chain,
+        '--key', signer_key,
+        'send-signed-action', '{"type": "CSignerAction", "unjailSelf": null}'
+      ]
       @logger.info 'Executing unjail command...'
       stdout, stderr, status = Open3.capture3(*command)
       if status.success?
