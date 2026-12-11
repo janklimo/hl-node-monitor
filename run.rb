@@ -99,11 +99,19 @@ class Runner
   end
 
   def execute_unjail_command
-    key = ENV['KEY']
-    command = "~/hl-node --chain #{@chain} --key #{key} send-signed-action '{\"type\": \"CSignerAction\", \"unjailSelf\": null}'"
+    # Argument array, no shell: no intermediate /bin/sh process carrying the key in
+    # its argv, and no quoting/injection issues. hl-node only accepts the key as an
+    # argument, so hl-node's own argv still contains it; on the validator /proc is
+    # mounted with hidepid=invisible so only this user and root can see it.
+    command = [
+      File.expand_path('~/hl-node'),
+      '--chain', @chain,
+      '--key', ENV.fetch('KEY'),
+      'send-signed-action', '{"type": "CSignerAction", "unjailSelf": null}'
+    ]
     begin
       @logger.info 'Executing unjail command...'
-      stdout, stderr, status = Open3.capture3(command)
+      stdout, stderr, status = Open3.capture3(*command)
       if status.success?
         @logger.info 'Unjail command executed successfully'
         @logger.info "Output: #{stdout}"
