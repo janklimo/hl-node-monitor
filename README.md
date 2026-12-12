@@ -1,65 +1,50 @@
-# HL Node Monitor
+# hl-node-monitor
 
-A minimal Ruby script to run the unjail command if your validator is jailed.
+Auto-unjail for a Hyperliquid validator, in Rust.
 
-### Installation
+Every few seconds it reads `validatorSummaries` from the info API. If the
+validator is jailed and `unjailableAfter` has passed, it signs
+`{"type":"CSignerAction","unjailSelf":null}` with the signer key and submits it to
+`/exchange`, retrying at most once a minute.
 
-1. Clone the repo, the examples below use `/home/ubuntu/hl-scripts/hl-node-monitor` as working directory
-1. Set up environment variables (no secrets; see below).
-1. Set up `systemd` service to run the script at a predefined interval
+Signing happens in-process (same scheme as `hl-outcome-voter-publisher`, verified
+against the official Python SDK in `src/signing.rs` tests), so unlike the old
+`hl-node --key … send-signed-action` call the key never appears on a command line.
+The key is read from the node's own `node_config.json`, so the box keeps a single
+copy of it. At startup it checks the key against the validator's on-chain signer
+and warns if they differ.
 
-### Configuration
+Logs go to stdout (journald), on status changes plus an hourly heartbeat:
+`journalctl -u hl-node-monitor -f`.
 
-In the working directory, create a new file `.env`:
+## Configuration
 
-```
-CHAIN=<Mainnet or Testnet>
-VALIDATOR=<validator address>
-```
+`.env` next to the binary, loaded by systemd (`EnvironmentFile`). No secrets:
 
-No secrets here. The signer key used for unjailing is read from the node's own
-config, `~/hl/hyperliquid_data/node_config.json` (top-level `key` field), so the
-validator box keeps a single copy of it. Override the path with
-`NODE_CONFIG_PATH` if needed.
+| Env | Default | Purpose |
+| --- | --- | --- |
+| `CHAIN` | required | `Mainnet` or `Testnet`; selects the API and signing domain |
+| `VALIDATOR` | required | validator address (`0x…`) |
+| `NODE_CONFIG_PATH` | `/home/ubuntu/hl/hyperliquid_data/node_config.json` | signer key, top-level `key` field |
+| `POLL_INTERVAL_SECS` | `6` | poll interval |
 
-`CHAIN` selects both the API endpoint (`api.hyperliquid.xyz` vs
-`api.hyperliquid-testnet.xyz`) and the `--chain` flag passed to `hl-node`. It has
-no default — the script exits if it's missing or not one of the two values, so
-you can't accidentally sign an action against the wrong chain.
+## Deploy
 
-### `systemd` service
+On the AWS validator: `scripts/deploy-node-monitor.sh <ip>` from
+`hl-aws-validator` (builds on the box, installs `deploy/hl-node-monitor.service`).
 
-This sets up the script to run 10x per minute.
+By hand:
 
-```
-[Unit]
-Description=HL Node Monitor Script
-After=network.target
-
-[Service]
-Type=simple
-User=ubuntu
-WorkingDirectory=/home/ubuntu/hl-scripts/hl-node-monitor
-ExecStart=/bin/bash -c 'while true; do /home/ubuntu/.asdf/shims/ruby run.rb; sleep 6; done'
-Restart=always
-
-[Install]
-WantedBy=multi-user.target
-```
-
-Note: I'm using `asdf` to manage ruby version. Change the command above
-if you're using something else.
-
-Save as `/etc/systemd/system/hl-node-monitor.service`.
-
-Reload and restart service:
-
-```
+```sh
+cargo build --release
+# copy target/release/hl-node-monitor and .env to /home/ubuntu/hl-node-monitor/
+sudo cp deploy/hl-node-monitor.service /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl restart hl-node-monitor
-sudo systemctl status hl-node-monitor
+sudo systemctl enable --now hl-node-monitor
 ```
 
-### Logging
+## Test
 
-The script logs to the `./logs` folder for debugging purposes.
+```sh
+cargo test   # signing matches the Python SDK byte-for-byte
+```

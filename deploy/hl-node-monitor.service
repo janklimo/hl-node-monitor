@@ -1,0 +1,30 @@
+[Unit]
+Description=HL node monitor (auto-unjail)
+After=network-online.target
+Wants=network-online.target
+# The signer key is read from node_config.json: don't start until it's placed.
+ConditionPathExists=/home/ubuntu/hl/hyperliquid_data/node_config.json
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/home/ubuntu/hl-node-monitor
+# CHAIN and VALIDATOR (no secrets).
+EnvironmentFile=/home/ubuntu/hl-node-monitor/.env
+ExecStart=/home/ubuntu/hl-node-monitor/hl-node-monitor
+Restart=always
+RestartSec=10
+
+# Hardening. ProtectHome=read-only still lets us read the key file.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true
+ProtectControlGroups=true
+ProtectKernelTunables=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+MemoryDenyWriteExecute=true
+
+[Install]
+WantedBy=multi-user.target
