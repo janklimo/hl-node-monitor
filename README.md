@@ -19,7 +19,8 @@ Logs go to stdout (journald), on status changes plus an hourly heartbeat:
 
 ## Configuration
 
-`.env` next to the binary, loaded by systemd (`EnvironmentFile`). No secrets:
+Lives in `~/hl-scripts/hl-node-monitor` (source, `bin/hl-node-monitor`, `.env`).
+`.env` is loaded by systemd (`EnvironmentFile`). No secrets:
 
 | Env | Default | Purpose |
 | --- | --- | --- |
@@ -37,7 +38,9 @@ By hand:
 
 ```sh
 cargo build --release
-# copy target/release/hl-node-monitor and .env to /home/ubuntu/hl-node-monitor/
+# in ~/hl-scripts/hl-node-monitor:
+install -D -m 0755 target/release/hl-node-monitor bin/hl-node-monitor
+# create .env with CHAIN and VALIDATOR
 sudo cp deploy/hl-node-monitor.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now hl-node-monitor

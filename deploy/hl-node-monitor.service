@@ -9,10 +9,10 @@ ConditionPathExists=/home/ubuntu/hl/hyperliquid_data/node_config.json
 Type=simple
 User=ubuntu
 Group=ubuntu
-WorkingDirectory=/home/ubuntu/hl-node-monitor
+WorkingDirectory=/home/ubuntu/hl-scripts/hl-node-monitor
 # CHAIN and VALIDATOR (no secrets).
-EnvironmentFile=/home/ubuntu/hl-node-monitor/.env
-ExecStart=/home/ubuntu/hl-node-monitor/hl-node-monitor
+EnvironmentFile=/home/ubuntu/hl-scripts/hl-node-monitor/.env
+ExecStart=/home/ubuntu/hl-scripts/hl-node-monitor/bin/hl-node-monitor
 Restart=always
 RestartSec=10
 
